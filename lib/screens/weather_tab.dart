@@ -282,7 +282,13 @@ class _WeatherTabState extends State<WeatherTab>
                                 Text(
                                   'অনুভূত হচ্ছে ${BengaliUtils.toBnNumber(b.feelsLike.round())}°C',
                                   style: const TextStyle(
-                                      color: Colors.white70, fontSize: 13),
+                                      color: Colors.white, fontSize: 15),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  BengaliUtils.formatBanglaDate(DateTime.now()),
+                                  style: const TextStyle(
+                                      color: Colors.white70, fontSize: 13.5),
                                 ),
                               ],
                             ),
@@ -302,101 +308,318 @@ class _WeatherTabState extends State<WeatherTab>
             ),
             const SizedBox(height: 16),
 
-            // Metrics Grid + Animated Wind Turbine & Sun Path
-            _GlassCard(
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+            // 2-Column Visual Weather Detail Cards
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 1.05,
+              children: [
+                // 1. Wind Compass Card
+                _GlassCard(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _MetricItem(
-                          icon: Icons.water_drop,
-                          label: 'আর্দ্রতা',
-                          value: '${BengaliUtils.toBnNumber(b.humidity)}%'),
-                      _MetricItem(
-                          icon: Icons.speed,
-                          label: 'বায়ুচাপ',
-                          value:
-                              '${BengaliUtils.toBnNumber(b.pressureMsl.round())} hPa'),
-                      _MetricItem(
-                          icon: Icons.wb_sunny_outlined,
-                          label: 'UV ইনডেক্স',
-                          value: BengaliUtils.toBnNumber(
-                              b.uvIndex.toStringAsFixed(1))),
-                      _MetricItem(
-                          icon: Icons.visibility,
-                          label: 'দৃশ্যমানতা',
-                          value:
-                              '${BengaliUtils.toBnNumber((b.visibilityMeters / 1000).toStringAsFixed(1))} কি.মি.'),
-                    ],
-                  ),
-                  const Divider(color: Colors.white24, height: 22),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            RepaintBoundary(
-                              child: AnimatedBuilder(
-                                animation: _animCtrl,
-                                builder: (_, __) => CustomPaint(
-                                  size: const Size(38, 38),
-                                  painter: _WindTurbinePainter(
-                                    angle: _animCtrl.value *
-                                        2 *
-                                        pi *
-                                        (1 + (b.windSpeed / 15).clamp(0, 4)),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${BengaliUtils.toBnNumber(b.windSpeed.round())} কি.মি./ঘ',
-                                  style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13),
-                                ),
-                                Text(
-                                  'দিক: ${_windDirectionBn(b.windDirection)}',
-                                  style: const TextStyle(
-                                      color: Colors.white70, fontSize: 11),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                      const Row(
+                        children: [
+                          Icon(Icons.air, color: Colors.white70, size: 16),
+                          SizedBox(width: 6),
+                          Text('বাতাস',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600)),
+                        ],
                       ),
-                      if (b.daily.isNotEmpty)
-                        Expanded(
-                          child: RepaintBoundary(
-                            child: Column(
-                              children: [
-                                CustomPaint(
-                                  size: const Size(120, 44),
-                                  painter: _SunPathPainter(
-                                    sunrise: b.daily.first.sunrise,
-                                    sunset: b.daily.first.sunset,
-                                  ),
-                                ),
-                                Text(
-                                  '${BengaliUtils.formatTime12hBn(b.daily.first.sunrise).split(' ').last} - ${BengaliUtils.formatTime12hBn(b.daily.first.sunset).split(' ').last}',
-                                  style: const TextStyle(
-                                      color: Colors.white70, fontSize: 11),
-                                ),
-                              ],
-                            ),
+                      RepaintBoundary(
+                        child: CustomPaint(
+                          size: const Size(86, 86),
+                          painter: _WindCompassPainter(
+                            windDirectionDeg: b.windDirection,
+                            speedText:
+                                '${BengaliUtils.toBnNumber(b.windSpeed.round())}\nkm/h',
                           ),
                         ),
+                      ),
+                      Text(
+                        'দিক: ${_windDirectionBn(b.windDirection)}',
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 13),
+                      ),
                     ],
                   ),
-                ],
-              ),
+                ),
+
+                // 2. Pressure Speedometer Card
+                _GlassCard(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.speed, color: Colors.white70, size: 16),
+                          SizedBox(width: 6),
+                          Text('বায়ু চাপ',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                      RepaintBoundary(
+                        child: CustomPaint(
+                          size: const Size(110, 66),
+                          painter: _PressureGaugePainter(
+                            pressure: b.pressureMsl,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${BengaliUtils.toBnNumber(b.pressureMsl.round())} hPa',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 3. Rain Card
+                _GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.water_drop,
+                              color: Color(0xFFE0F7FA), size: 16),
+                          SizedBox(width: 6),
+                          Text('সম্ভাব্য বৃষ্টিপাত',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                      Text(
+                        '${BengaliUtils.toBnNumber(b.daily.isNotEmpty ? b.daily.first.rainProbMax : 0)}%',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold),
+                      ),
+                      const Text(
+                        'আজকের সর্বোচ্চ সম্ভাবনা',
+                        style: TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 4. UV Index Card
+                _GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.wb_sunny_outlined,
+                              color: Colors.amberAccent, size: 16),
+                          SizedBox(width: 6),
+                          Text('অতিবেগুনী রশ্মি',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                      Text(
+                        BengaliUtils.toBnNumber(b.uvIndex.toStringAsFixed(1)),
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold),
+                      ),
+                      Column(
+                        children: [
+                          LayoutBuilder(
+                            builder: (ctx, constraints) {
+                              final t = (b.uvIndex / 11.0).clamp(0.0, 1.0);
+                              return Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Container(
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(4),
+                                      gradient: const LinearGradient(
+                                        colors: [
+                                          Colors.green,
+                                          Colors.amber,
+                                          Colors.red,
+                                          Colors.purple,
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    left: (constraints.maxWidth - 12) * t,
+                                    top: -2,
+                                    child: Container(
+                                      width: 12,
+                                      height: 12,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                            color: Colors.black54, width: 1.5),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 4),
+                          const Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('নিম্ন',
+                                  style: TextStyle(
+                                      color: Colors.white70, fontSize: 11)),
+                              Text('মধ্যম',
+                                  style: TextStyle(
+                                      color: Colors.white70, fontSize: 11)),
+                              Text('উচ্চ',
+                                  style: TextStyle(
+                                      color: Colors.white70, fontSize: 11)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 5. Humidity Card
+                _GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.water, color: Colors.lightBlueAccent, size: 16),
+                          SizedBox(width: 6),
+                          Text('আর্দ্রতা',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                      Text(
+                        '${BengaliUtils.toBnNumber(b.humidity)}%',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold),
+                      ),
+                      const Text(
+                        'বাতাসে জলীয় বাষ্প',
+                        style: TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 6. Visibility Card
+                _GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.visibility,
+                              color: Colors.white70, size: 16),
+                          SizedBox(width: 6),
+                          Text('দৃষ্টিসীমা',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                      Text(
+                        '${BengaliUtils.toBnNumber((b.visibilityMeters / 1000).toStringAsFixed(1))} কিমি.',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold),
+                      ),
+                      const Text(
+                        'বর্তমান দৃশ্যমানতা',
+                        style: TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
+            const SizedBox(height: 14),
+
+            // Upgraded Sun Path Card
+            if (b.daily.isNotEmpty)
+              _GlassCard(
+                child: Column(
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.wb_twilight,
+                            color: Colors.amberAccent, size: 18),
+                        SizedBox(width: 6),
+                        Text('সূর্যোদয় ও সূর্যাস্ত (Sun Path)',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15)),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        size: const Size(double.infinity, 74),
+                        painter: _SunPathPainter(
+                          sunrise: b.daily.first.sunrise,
+                          sunset: b.daily.first.sunset,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'সূর্যোদয়: ${BengaliUtils.formatTime12hBn(b.daily.first.sunrise)}',
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 13.5),
+                        ),
+                        Text(
+                          'সূর্যাস্ত: ${BengaliUtils.formatTime12hBn(b.daily.first.sunset)}',
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 13.5),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             const SizedBox(height: 14),
 
             // Animated AQI Radial Gauge Card
@@ -479,23 +702,25 @@ class _WeatherTabState extends State<WeatherTab>
                             style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
-                                fontSize: 15)),
-                        const SizedBox(height: 3),
+                                fontSize: 16)),
+                        const SizedBox(height: 4),
                         Text(
                           '${moon.phaseNameBn} (${BengaliUtils.toBnNumber(moon.illuminationPercent.round())}%)',
                           style: const TextStyle(
-                              color: Colors.amberAccent, fontSize: 13),
+                              color: Colors.amberAccent,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600),
                         ),
                         Text(
                           'চাঁদের বয়স: ${BengaliUtils.toBnNumber(moon.ageDays.toStringAsFixed(1))} দিন',
                           style: const TextStyle(
-                              color: Colors.white70, fontSize: 12),
+                              color: Colors.white, fontSize: 13.5),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           'চন্দ্রোদয়: ${moon.moonrise != null ? BengaliUtils.formatTime12hBn(moon.moonrise!) : "আজ উঠবে না"} • চন্দ্রাস্ত: ${moon.moonset != null ? BengaliUtils.formatTime12hBn(moon.moonset!) : "আজ ডুববে না"}',
                           style: const TextStyle(
-                              color: Colors.white70, fontSize: 11),
+                              color: Colors.white, fontSize: 13),
                         ),
                       ],
                     ),
@@ -804,28 +1029,123 @@ class _AqiGaugePainter extends CustomPainter {
       oldDelegate.aqi != aqi;
 }
 
-class _WindTurbinePainter extends CustomPainter {
-  final double angle;
-  _WindTurbinePainter({required this.angle});
+class _WindCompassPainter extends CustomPainter {
+  final int windDirectionDeg;
+  final String speedText;
+  _WindCompassPainter({required this.windDirectionDeg, required this.speedText});
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final p = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(center, Offset(center.dx, size.height), p);
-    for (int i = 0; i < 3; i++) {
-      final a = angle + i * (2 * pi / 3);
-      canvas.drawLine(
-          center, center + Offset(cos(a) * 14, sin(a) * 14), p);
+    final r = size.width * 0.42;
+
+    canvas.drawCircle(
+      center,
+      r,
+      Paint()
+        ..color = Colors.white24
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+
+    const labels = {'উঃ': -pi / 2, 'পূঃ': 0.0, 'দঃ': pi / 2, 'পঃ': pi};
+    for (final entry in labels.entries) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: entry.key,
+          style: const TextStyle(
+              color: Colors.white70, fontSize: 10, fontWeight: FontWeight.bold),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final pos = center +
+          Offset(cos(entry.value) * (r + 9), sin(entry.value) * (r + 9)) -
+          Offset(tp.width / 2, tp.height / 2);
+      tp.paint(canvas, pos);
     }
+
+    final rad = (windDirectionDeg - 90) * pi / 180;
+    final tip = center + Offset(cos(rad) * (r - 2), sin(rad) * (r - 2));
+    canvas.drawLine(
+      center,
+      tip,
+      Paint()
+        ..color = Colors.redAccent
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawCircle(tip, 3.5, Paint()..color = Colors.redAccent);
+
+    final centerTp = TextPainter(
+      text: TextSpan(
+        text: speedText,
+        style: const TextStyle(
+            color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+      ),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+    )..layout();
+    centerTp.paint(
+        canvas, center - Offset(centerTp.width / 2, centerTp.height / 2));
   }
 
   @override
-  bool shouldRepaint(covariant _WindTurbinePainter oldDelegate) =>
-      oldDelegate.angle != angle;
+  bool shouldRepaint(covariant _WindCompassPainter oldDelegate) =>
+      oldDelegate.windDirectionDeg != windDirectionDeg ||
+      oldDelegate.speedText != speedText;
+}
+
+class _PressureGaugePainter extends CustomPainter {
+  final double pressure;
+  _PressureGaugePainter({required this.pressure});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height - 6);
+    final r = size.width * 0.42;
+    final rect = Rect.fromCircle(center: center, radius: r);
+
+    canvas.drawArc(
+      rect,
+      pi,
+      pi,
+      false,
+      Paint()
+        ..color = Colors.white24
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 8
+        ..strokeCap = StrokeCap.round,
+    );
+
+    final t = ((pressure - 980) / 60).clamp(0.0, 1.0);
+    canvas.drawArc(
+      rect,
+      pi,
+      pi * t,
+      false,
+      Paint()
+        ..color = Colors.lightBlueAccent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 8
+        ..strokeCap = StrokeCap.round,
+    );
+
+    final angle = pi + t * pi;
+    final needleTip = center + Offset(cos(angle) * (r - 2), sin(angle) * (r - 2));
+    canvas.drawLine(
+      center,
+      needleTip,
+      Paint()
+        ..color = Colors.amberAccent
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawCircle(center, 4, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PressureGaugePainter oldDelegate) =>
+      oldDelegate.pressure != pressure;
 }
 
 class _SunPathPainter extends CustomPainter {
@@ -835,24 +1155,51 @@ class _SunPathPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final arcPaint = Paint()
-      ..color = Colors.white30
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    final rect = Rect.fromLTWH(10, 8, size.width - 20, size.height * 1.4);
-    canvas.drawArc(rect, pi, pi, false, arcPaint);
+    final horizonY = size.height - 10;
+    final dashPaint = Paint()
+      ..color = Colors.white38
+      ..strokeWidth = 1.2;
+    for (double x = 8; x < size.width - 8; x += 8) {
+      canvas.drawLine(Offset(x, horizonY), Offset(x + 4, horizonY), dashPaint);
+    }
+
+    final rect = Rect.fromLTWH(16, 10, size.width - 32, (horizonY - 10) * 2);
+    canvas.drawArc(
+      rect,
+      pi,
+      pi,
+      false,
+      Paint()
+        ..color = Colors.white24
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5,
+    );
 
     final now = DateTime.now();
     final total = sunset.difference(sunrise).inMinutes;
     final elapsed = now.difference(sunrise).inMinutes;
     final t = total > 0 ? (elapsed / total).clamp(0.0, 1.0) : 0.5;
+
+    canvas.drawArc(
+      rect,
+      pi,
+      pi * t,
+      false,
+      Paint()
+        ..color = Colors.amberAccent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
+
     final angle = pi + t * pi;
     final cx = size.width / 2;
-    final cy = 8 + size.height * 0.7;
-    final rx = (size.width - 20) / 2;
-    final ry = size.height * 0.7;
+    final cy = horizonY;
+    final rx = (size.width - 32) / 2;
+    final ry = horizonY - 10;
     final sunPos = Offset(cx + cos(angle) * rx, cy + sin(angle) * ry);
-    canvas.drawCircle(sunPos, 5, Paint()..color = Colors.amberAccent);
+    canvas.drawCircle(
+        sunPos, 11, Paint()..color = Colors.amberAccent.withValues(alpha: 0.3));
+    canvas.drawCircle(sunPos, 6, Paint()..color = Colors.amberAccent);
   }
 
   @override

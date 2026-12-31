@@ -78,6 +78,42 @@ class BengaliUtils {
     return '${weekdayBn(dt.weekday)}, ${toBnNumber(dt.day)} ${monthBn(dt.month)} ${toBnNumber(dt.year)}';
   }
 
+  /// Bangladesh Revised Bangla Calendar (বাংলা একাডেমি বর্ষপঞ্জি)
+  static String formatBanglaDate(DateTime dt) {
+    const banglaMonths = [
+      'বৈশাখ',
+      'জ্যৈষ্ঠ',
+      'আষাঢ়',
+      'শ্রাবণ',
+      'ভাদ্র',
+      'আশ্বিন',
+      'কার্তিক',
+      'অগ্রহায়ণ',
+      'পৌষ',
+      'মাঘ',
+      'ফাল্গুন',
+      'চৈত্র',
+    ];
+    final gYear = dt.year;
+    final isLeap = (gYear % 4 == 0 && gYear % 100 != 0) || (gYear % 400 == 0);
+    final startOfBanglaYear = DateTime(gYear, 4, 14);
+    int bYear = gYear - 593;
+    DateTime refStart = startOfBanglaYear;
+    if (dt.isBefore(startOfBanglaYear)) {
+      bYear -= 1;
+      refStart = DateTime(gYear - 1, 4, 14);
+    }
+    int daysElapsed = dt.difference(refStart).inDays;
+    final monthDays = [31, 31, 31, 31, 31, 31, 30, 30, 30, 30, isLeap ? 30 : 29, 30];
+    int mIdx = 0;
+    while (mIdx < 11 && daysElapsed >= monthDays[mIdx]) {
+      daysElapsed -= monthDays[mIdx];
+      mIdx++;
+    }
+    final bDay = daysElapsed + 1;
+    return '${toBnNumber(bDay)} ${banglaMonths[mIdx]} ${toBnNumber(bYear)} বঙ্গাব্দ';
+  }
+
   static String weatherLabelBn(int code) {
     if (code == 0) return 'পরিষ্কার আকাশ';
     if (code == 1 || code == 2) return 'আংশিক মেঘলা';

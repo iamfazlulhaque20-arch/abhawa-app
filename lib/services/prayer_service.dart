@@ -14,7 +14,7 @@ class PrayerService {
 
     try {
       final uri = Uri.parse(
-        'https://api.aladhan.com/v1/timings?latitude=$lat&longitude=$lon&method=1&school=1',
+        'https://api.aladhan.com/v1/timings?latitude=$lat&longitude=$lon&method=1&school=1&adjustment=-1',
       );
       final res = await http.get(uri).timeout(const Duration(seconds: 12));
       if (res.statusCode == 200) {

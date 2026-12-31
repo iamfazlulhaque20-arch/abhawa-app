@@ -195,11 +195,16 @@ class _PrayerTabState extends State<PrayerTab>
                 Text(d.gregorianDate,
                     style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 16,
+                        fontSize: 18,
                         fontWeight: FontWeight.bold)),
+                Text(BengaliUtils.formatBanglaDate(DateTime.now()),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500)),
                 Text(d.hijriDate,
                     style:
-                        const TextStyle(color: Colors.amberAccent, fontSize: 13)),
+                        const TextStyle(color: Colors.amberAccent, fontSize: 14)),
                 const SizedBox(height: 12),
                 Container(
                   padding:
@@ -341,19 +346,20 @@ class _PrayerTabState extends State<PrayerTab>
   }) {
     return ListTile(
       leading: Icon(icon, color: Colors.teal),
-      title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+      title: Text(name,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('শুরু: $startTime • শেষ: $endTime',
-              style: const TextStyle(fontSize: 12)),
+              style: const TextStyle(fontSize: 13.5)),
           if (note != null)
             Text(note,
-                style: TextStyle(fontSize: 11, color: Colors.orange.shade800)),
+                style: TextStyle(fontSize: 12.5, color: Colors.orange.shade800)),
         ],
       ),
       trailing: Text(startTime,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
     );
   }
 }

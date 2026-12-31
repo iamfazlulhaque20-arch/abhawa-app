@@ -45,7 +45,7 @@ class AbhawaApp extends StatelessWidget {
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
       theme: baseTheme.copyWith(
-        textTheme: GoogleFonts.hindSiliguriTextTheme(baseTheme.textTheme),
+        textTheme: GoogleFonts.notoSansBengaliTextTheme(baseTheme.textTheme),
       ),
       home: const HomeShell(),
     );
