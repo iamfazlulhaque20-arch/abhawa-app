@@ -2,9 +2,8 @@ name: Run ABHAWA SMS Alert Engine
 
 on:
   schedule:
-    # Daily weather/rain/thunder at 7:00 AM & 7:00 PM BDT (01:00 & 13:00 UTC)
-    - cron: '0 1 * * *'
-    - cron: '0 13 * * *'
+    # Daily weather/rain/thunder at 8:00 PM BDT (14:00 UTC)
+    - cron: '0 14 * * *'
     # Emergency earthquake & cyclone check every 15 minutes
     - cron: '*/15 * * * *'
   workflow_dispatch:

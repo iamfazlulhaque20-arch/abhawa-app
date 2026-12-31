@@ -18,7 +18,10 @@ class PrayerTab extends StatefulWidget {
   State<PrayerTab> createState() => _PrayerTabState();
 }
 
-class _PrayerTabState extends State<PrayerTab> {
+class _PrayerTabState extends State<PrayerTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
   final PrayerService _service = PrayerService();
   PrayerTimesData? _data;
   bool _loading = true;
@@ -158,6 +161,7 @@ class _PrayerTabState extends State<PrayerTab> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     if (_loading && _data == null) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -231,12 +235,39 @@ class _PrayerTabState extends State<PrayerTab> {
         ),
         const Divider(),
         _prayerRow('সেহরির শেষ সময় (ইমসাক)', _format12h(d.imsak), Icons.nightlight),
-        _prayerRow('ফজর', _format12h(d.fajr), Icons.wb_twilight),
+        _prayerWindowRow(
+          'ফজর',
+          _format12h(d.fajr),
+          _format12h(d.sunrise),
+          Icons.wb_twilight,
+        ),
         _prayerRow('সূর্যোদয়', _format12h(d.sunrise), Icons.wb_sunny_outlined),
-        _prayerRow('জোহর', _format12h(d.dhuhr), Icons.wb_sunny),
-        _prayerRow('আসর', _format12h(d.asr), Icons.sunny_snowing),
-        _prayerRow('মাগরিব (ইফতার)', _format12h(d.maghrib), Icons.nights_stay),
-        _prayerRow('ইশা', _format12h(d.isha), Icons.bedtime),
+        _prayerWindowRow(
+          'জোহর',
+          _format12h(d.dhuhr),
+          _format12h(d.asr),
+          Icons.wb_sunny,
+        ),
+        _prayerWindowRow(
+          'আসর',
+          _format12h(d.asr),
+          _format12h(d.maghrib),
+          Icons.sunny_snowing,
+          note: 'সূর্যাস্তের ১৫ মিনিট আগে মাকরুহ সময় শুরু',
+        ),
+        _prayerWindowRow(
+          'মাগরিব (ইফতার)',
+          _format12h(d.maghrib),
+          _format12h(d.isha),
+          Icons.nights_stay,
+        ),
+        _prayerWindowRow(
+          'ইশা',
+          _format12h(d.isha),
+          _format12h(d.fajr),
+          Icons.bedtime,
+          note: 'ইসলামী মধ্যরাত (${_format12h(d.midnight)}) পর্যন্ত পড়া উত্তম',
+        ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () => setState(() => _showQibla = !_showQibla),
@@ -297,6 +328,31 @@ class _PrayerTabState extends State<PrayerTab> {
       leading: Icon(icon, color: Colors.teal),
       title: Text(name, style: const TextStyle(fontWeight: FontWeight.w500)),
       trailing: Text(time,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+    );
+  }
+
+  Widget _prayerWindowRow(
+    String name,
+    String startTime,
+    String endTime,
+    IconData icon, {
+    String? note,
+  }) {
+    return ListTile(
+      leading: Icon(icon, color: Colors.teal),
+      title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('শুরু: $startTime • শেষ: $endTime',
+              style: const TextStyle(fontSize: 12)),
+          if (note != null)
+            Text(note,
+                style: TextStyle(fontSize: 11, color: Colors.orange.shade800)),
+        ],
+      ),
+      trailing: Text(startTime,
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
     );
   }

@@ -66,6 +66,7 @@ class PrayerService {
       maghrib: clean('Maghrib'),
       isha: clean('Isha'),
       imsak: clean('Imsak'),
+      midnight: clean('Midnight'),
       hijriDate: hijriStr,
       gregorianDate: gregStr,
       isOffline: isOffline,

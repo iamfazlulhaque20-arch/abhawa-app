@@ -1,8 +1,26 @@
 import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/weather_model.dart';
 import '../utils/bengali_utils.dart';
+
+class DistrictExtreme {
+  final String nameBn;
+  final double value;
+  const DistrictExtreme({required this.nameBn, required this.value});
+}
+
+class BdExtremes {
+  final List<DistrictExtreme> hottest;
+  final List<DistrictExtreme> coolest;
+  final List<DistrictExtreme> rainiest;
+  const BdExtremes({
+    required this.hottest,
+    required this.coolest,
+    required this.rainiest,
+  });
+}
 
 class WeatherService {
   static String _cacheKey(double lat, double lon) =>
@@ -200,6 +218,144 @@ class WeatherService {
       alerts: alerts,
       isOffline: isOffline,
       lastUpdatedBn: lastUpdatedBn,
+    );
+  }
+
+  Future<BdExtremes?> fetchBdExtremes() async {
+    const cacheKey = 'bd_90_upazila_extremes_v1';
+    const tsKey = 'bd_90_upazila_extremes_ts_v1';
+    final prefs = await SharedPreferences.getInstance();
+    final lastTs = prefs.getInt(tsKey) ?? 0;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+
+    if (nowMs - lastTs < 1800000) {
+      final cached = prefs.getString(cacheKey);
+      if (cached != null) {
+        return _parseExtremes(jsonDecode(cached) as Map<String, dynamic>);
+      }
+    }
+
+    try {
+      final raw = await rootBundle.loadString('assets/data/bd_locations.json');
+      final locData = jsonDecode(raw) as Map<String, dynamic>;
+      final upazilas =
+          (locData['upazilas'] as List).cast<Map<String, dynamic>>();
+
+      const extremeNamesEn = {
+        'Tetulia',
+        'Sreemangal',
+        'Ishwardi',
+        'Teknaf',
+        'Kalapara',
+        'Mongla',
+        'Rajarhat',
+        'Dimla',
+        'Saidpur',
+        'Badalgachhi',
+        'Tarash',
+        'Sitakunda',
+        'Kutubdia',
+        'Sandwip',
+        'Hatiya',
+        'Nikli',
+        'Srimangal',
+        'Bhola Sadar',
+        'Patenga',
+        'Hatia',
+        'Sylhet Sadar',
+        'Rajshahi',
+        'Khulna',
+        'Chuadanga Sadar',
+        'Jashore Sadar',
+        'Dinajpur Sadar',
+      };
+
+      final List<Map<String, dynamic>> selected = [];
+      final Set<String> seenIds = {};
+      for (final u in upazilas) {
+        final nameEn = (u['name_en'] ?? '').toString();
+        if (nameEn.contains('Sadar') || extremeNamesEn.contains(nameEn)) {
+          final id = u['id'].toString();
+          if (seenIds.add(id)) {
+            selected.add(u);
+          }
+        }
+        if (selected.length >= 90) break;
+      }
+
+      final lats = selected
+          .map((u) => (u['latitude'] as num).toStringAsFixed(2))
+          .join(',');
+      final lons = selected
+          .map((u) => (u['longitude'] as num).toStringAsFixed(2))
+          .join(',');
+
+      final uri = Uri.parse(
+        'https://api.open-meteo.com/v1/forecast'
+        '?latitude=$lats&longitude=$lons'
+        '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max'
+        '&timezone=Asia%2FDhaka&forecast_days=1',
+      );
+      final res = await http.get(uri).timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200) {
+        final list = jsonDecode(res.body) as List;
+        final List<Map<String, dynamic>> items = [];
+        for (int i = 0; i < list.length && i < selected.length; i++) {
+          final daily = list[i]['daily'] as Map<String, dynamic>?;
+          if (daily == null) continue;
+          final uName = selected[i]['name_bn'].toString();
+          final dName = selected[i]['district_bn'].toString();
+          items.add({
+            'name_bn': '$uName, $dName',
+            'max': (daily['temperature_2m_max'][0] as num).toDouble(),
+            'min': (daily['temperature_2m_min'][0] as num).toDouble(),
+            'rain':
+                (daily['precipitation_probability_max'][0] as num?)?.toDouble() ??
+                    0.0,
+          });
+        }
+        final payload = {'items': items};
+        await prefs.setString(cacheKey, jsonEncode(payload));
+        await prefs.setInt(tsKey, nowMs);
+        return _parseExtremes(payload);
+      }
+    } catch (_) {
+      final cached = prefs.getString(cacheKey);
+      if (cached != null) {
+        return _parseExtremes(jsonDecode(cached) as Map<String, dynamic>);
+      }
+    }
+    return null;
+  }
+
+  BdExtremes _parseExtremes(Map<String, dynamic> data) {
+    final items = (data['items'] as List).cast<Map<String, dynamic>>();
+    final byMax = List<Map<String, dynamic>>.from(items)
+      ..sort((a, b) => (b['max'] as num).compareTo(a['max'] as num));
+    final byMin = List<Map<String, dynamic>>.from(items)
+      ..sort((a, b) => (a['min'] as num).compareTo(b['min'] as num));
+    final byRain = List<Map<String, dynamic>>.from(items)
+      ..sort((a, b) => (b['rain'] as num).compareTo(a['rain'] as num));
+
+    return BdExtremes(
+      hottest: byMax
+          .take(3)
+          .map((e) => DistrictExtreme(
+              nameBn: e['name_bn'].toString(),
+              value: (e['max'] as num).toDouble()))
+          .toList(),
+      coolest: byMin
+          .take(3)
+          .map((e) => DistrictExtreme(
+              nameBn: e['name_bn'].toString(),
+              value: (e['min'] as num).toDouble()))
+          .toList(),
+      rainiest: byRain
+          .take(2)
+          .map((e) => DistrictExtreme(
+              nameBn: e['name_bn'].toString(),
+              value: (e['rain'] as num).toDouble()))
+          .toList(),
     );
   }
 }

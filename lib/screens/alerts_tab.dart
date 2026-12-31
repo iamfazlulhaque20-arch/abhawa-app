@@ -137,9 +137,29 @@ class _AlertsTabState extends State<AlertsTab> {
           ),
         ),
         const SizedBox(height: 16),
-        const Text(
-          'ফ্রি এসএমএস (SMS) দুর্যোগ এলার্ট রেজিস্ট্রেশন',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                '১০০% ফ্রি এসএমএস (SMS) এলার্ট সাবস্ক্রিপশন',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.green.shade700,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text(
+                'সর্বদা ফ্রি',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 6),
         const Text(
@@ -226,7 +246,16 @@ class _AlertsTabState extends State<AlertsTab> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.sms),
-                label: const Text('সাবস্ক্রাইব / আপডেট করুন'),
+                label: const Text('ফ্রি সাবস্ক্রিপশন করুন / আপডেট করুন'),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'এই SMS সতর্কতা সেবাটি সবার জন্য সম্পূর্ণ এবং সর্বদা ফ্রি—কোনো চার্জ নেই।',
+                style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.green,
+                    fontWeight: FontWeight.w600),
+                textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               TextButton(

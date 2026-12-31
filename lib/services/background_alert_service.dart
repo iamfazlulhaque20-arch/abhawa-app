@@ -50,7 +50,9 @@ class BackgroundAlertService {
     final checkQuake = prefs.getBool('notif_quake') ?? true;
     final checkCyclone = prefs.getBool('notif_cyclone') ?? true;
 
-    final todayKey = DateTime.now().toIso8601String().substring(0, 10);
+    final nowBdt = DateTime.now().toUtc().add(const Duration(hours: 6));
+    final isEveningWindow = nowBdt.hour >= 19 && nowBdt.hour < 21;
+    final todayKey = nowBdt.toIso8601String().substring(0, 10);
 
     // 1. Open-Meteo Forecast check
     if (checkTemp || checkRain || checkThunder || checkCyclone) {
@@ -86,16 +88,16 @@ class BackgroundAlertService {
               id: 2001,
             );
           }
-          if (checkRain && rain0 >= 60) {
+          if (isEveningWindow && checkRain && rain0 >= 60) {
             await NotificationService.showAlertIfNew(
               eventKey: 'rain_$todayKey',
               title: '🌧️ বৃষ্টির সতর্কতা ($areaName)',
               body:
-                  'আজ $areaName এলাকায় বৃষ্টির সম্ভাবনা ${BengaliUtils.toBnNumber(rain0)}%। বাইরে বের হলে ছাতা সাথে রাখুন।',
+                  'আগামীকাল $areaName এলাকায় বৃষ্টির সম্ভাবনা ${BengaliUtils.toBnNumber(rain0)}%। বাইরে বের হলে ছাতা সাথে রাখুন।',
               id: 2002,
             );
           }
-          if (checkTemp) {
+          if (isEveningWindow && checkTemp) {
             if (max0 >= 36.0) {
               await NotificationService.showAlertIfNew(
                 eventKey: 'heat_$todayKey',

@@ -23,9 +23,13 @@ class MapTab extends StatefulWidget {
   State<MapTab> createState() => _MapTabState();
 }
 
-class _MapTabState extends State<MapTab> {
+class _MapTabState extends State<MapTab> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
   final MapController _mapController = MapController();
   double _currentZoom = 7.0;
+  LatLngBounds? _visibleBounds;
 
   // RainViewer radar
   List<String> _radarPaths = [];
@@ -35,6 +39,10 @@ class _MapTabState extends State<MapTab> {
 
   // USGS Earthquakes
   List<Map<String, dynamic>> _earthquakes = [];
+
+  // Batch District Temperatures (cached 15 mins)
+  final Map<String, double> _districtTemps = {};
+  DateTime? _lastTempFetch;
 
   static const Set<String> _divisionalNamesEn = {
     'Dhaka',
@@ -52,12 +60,48 @@ class _MapTabState extends State<MapTab> {
     super.initState();
     _fetchRadar();
     _fetchEarthquakes();
+    _fetchBatchDistrictTemps();
   }
 
   @override
   void dispose() {
     _radarTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _fetchBatchDistrictTemps() async {
+    if (_lastTempFetch != null &&
+        DateTime.now().difference(_lastTempFetch!).inMinutes < 15 &&
+        _districtTemps.isNotEmpty) {
+      return;
+    }
+    final districts = widget.locationService.districts;
+    if (districts.isEmpty) return;
+
+    try {
+      final lats = districts.map((d) => d.latitude.toStringAsFixed(2)).join(',');
+      final lons =
+          districts.map((d) => d.longitude.toStringAsFixed(2)).join(',');
+      final uri = Uri.parse(
+        'https://api.open-meteo.com/v1/forecast'
+        '?latitude=$lats&longitude=$lons&current=temperature_2m',
+      );
+      final res = await http.get(uri).timeout(const Duration(seconds: 12));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        if (decoded is List) {
+          for (int i = 0; i < decoded.length && i < districts.length; i++) {
+            final temp =
+                (decoded[i]['current']?['temperature_2m'] as num?)?.toDouble();
+            if (temp != null) {
+              _districtTemps[districts[i].id] = temp;
+            }
+          }
+          _lastTempFetch = DateTime.now();
+          if (mounted) setState(() {});
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _fetchRadar() async {
@@ -195,14 +239,34 @@ class _MapTabState extends State<MapTab> {
     );
   }
 
+  List<DistrictLocation> _getVisibleDistricts() {
+    final districts = widget.locationService.districts;
+    if (_currentZoom < 8.2) {
+      return districts
+          .where((d) => _divisionalNamesEn.contains(d.nameEn))
+          .toList();
+    }
+    if (_visibleBounds == null) return districts;
+    final inBounds = districts
+        .where((d) => _visibleBounds!.contains(LatLng(d.latitude, d.longitude)))
+        .toList();
+
+    // Prevent overlap by enforcing minimum degree spacing at mid-zoom
+    final minDeg = _currentZoom < 9.5 ? 0.25 : 0.08;
+    final List<DistrictLocation> filtered = [];
+    for (final d in inBounds) {
+      final tooClose = filtered.any((kept) =>
+          (kept.latitude - d.latitude).abs() < minDeg &&
+          (kept.longitude - d.longitude).abs() < minDeg);
+      if (!tooClose) filtered.add(d);
+    }
+    return filtered;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final districts = widget.locationService.districts;
-    final visibleDistricts = _currentZoom < 8.0
-        ? districts
-            .where((d) => _divisionalNamesEn.contains(d.nameEn))
-            .toList()
-        : districts;
+    super.build(context);
+    final visibleDistricts = _getVisibleDistricts();
 
     return Stack(
       children: [
@@ -211,9 +275,14 @@ class _MapTabState extends State<MapTab> {
           options: MapOptions(
             initialCenter: const LatLng(23.6850, 90.3563),
             initialZoom: 7.0,
+            maxZoom: 18.0,
             onPositionChanged: (pos, _) {
-              if ((pos.zoom - _currentZoom).abs() > 0.3) {
-                setState(() => _currentZoom = pos.zoom);
+              final zoomChanged = (pos.zoom - _currentZoom).abs() > 0.25;
+              if (zoomChanged || pos.visibleBounds != _visibleBounds) {
+                setState(() {
+                  _currentZoom = pos.zoom;
+                  _visibleBounds = pos.visibleBounds;
+                });
               }
             },
           ),
@@ -221,46 +290,56 @@ class _MapTabState extends State<MapTab> {
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.abhawa.app',
+              maxZoom: 18,
             ),
             if (_radarPaths.isNotEmpty)
               TileLayer(
                 urlTemplate:
                     'https://tilecache.rainviewer.com${_radarPaths[_radarIndex]}/256/{z}/{x}/{y}/2/1_1.png',
                 userAgentPackageName: 'com.abhawa.app',
+                maxNativeZoom: 7,
+                maxZoom: 18,
               ),
             MarkerLayer(
               markers: [
-                ...visibleDistricts.map((d) => Marker(
-                      point: LatLng(d.latitude, d.longitude),
-                      width: 82,
-                      height: 32,
-                      child: GestureDetector(
-                        onTap: () => _openDistrictSheet(d),
+                ...visibleDistricts.map((d) {
+                  final temp = _districtTemps[d.id];
+                  final label = temp != null
+                      ? '${d.nameBn} ${BengaliUtils.toBnNumber(temp.round())}°'
+                      : d.nameBn;
+                  return Marker(
+                    point: LatLng(d.latitude, d.longitude),
+                    width: 96,
+                    height: 28,
+                    child: GestureDetector(
+                      onTap: () => _openDistrictSheet(d),
+                      child: Center(
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 3),
+                              horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
-                            color: Colors.blue.shade800.withValues(alpha: 0.9),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.white, width: 1.2),
+                            color: Colors.blue.shade900.withValues(alpha: 0.9),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: Colors.white, width: 1),
                           ),
-                          child: Center(
-                            child: Text(
-                              d.nameBn,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold),
+                          child: Text(
+                            label,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
                         ),
                       ),
-                    )),
+                    ),
+                  );
+                }),
                 ..._earthquakes.map((q) => Marker(
                       point: LatLng(q['lat'] as double, q['lon'] as double),
-                      width: 44,
-                      height: 44,
+                      width: 40,
+                      height: 40,
                       child: GestureDetector(
                         onTap: () {
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -296,15 +375,11 @@ class _MapTabState extends State<MapTab> {
         Positioned(
           bottom: 16,
           right: 16,
-          child: Column(
-            children: [
-              FloatingActionButton.extended(
-                heroTag: 'radar_btn',
-                onPressed: _toggleRadarPlay,
-                icon: Icon(_radarPlaying ? Icons.pause : Icons.play_arrow),
-                label: Text(_radarPlaying ? 'রাডার থামান' : 'বৃষ্টি রাডার'),
-              ),
-            ],
+          child: FloatingActionButton.extended(
+            heroTag: 'radar_btn',
+            onPressed: _toggleRadarPlay,
+            icon: Icon(_radarPlaying ? Icons.pause : Icons.play_arrow),
+            label: Text(_radarPlaying ? 'রাডার থামান' : 'বৃষ্টি রাডার'),
           ),
         ),
         Positioned(
@@ -317,9 +392,9 @@ class _MapTabState extends State<MapTab> {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              _currentZoom < 8.0
+              _currentZoom < 8.2
                   ? 'বিভাগীয় শহর (জুম করলে ৬৪ জেলা দেখাবে) • 🔴 ভূমিকম্প: ${BengaliUtils.toBnNumber(_earthquakes.length)}'
-                  : '৬৪ জেলা দৃশ্যমান • 🔴 ভূমিকম্প: ${BengaliUtils.toBnNumber(_earthquakes.length)}',
+                  : 'দৃশ্যমান জেলাসমূহ • 🔴 ভূমিকম্প: ${BengaliUtils.toBnNumber(_earthquakes.length)}',
               style: const TextStyle(color: Colors.white, fontSize: 11),
             ),
           ),

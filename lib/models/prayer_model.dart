@@ -6,6 +6,7 @@ class PrayerTimesData {
   final String maghrib;
   final String isha;
   final String imsak;
+  final String midnight;
   final String hijriDate;
   final String gregorianDate;
   final bool isOffline;
@@ -19,6 +20,7 @@ class PrayerTimesData {
     required this.maghrib,
     required this.isha,
     required this.imsak,
+    required this.midnight,
     required this.hijriDate,
     required this.gregorianDate,
     this.isOffline = false,
