@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/app_config.dart';
 import '../models/location_model.dart';
+import '../services/update_service.dart';
 import '../widgets/notification_settings_sheet.dart';
 
 class AlertsTab extends StatefulWidget {
@@ -134,6 +135,15 @@ class _AlertsTabState extends State<AlertsTab> {
               isScrollControlled: true,
               builder: (_) => const NotificationSettingsSheet(),
             ),
+          ),
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.system_update, color: Colors.blue),
+            title: const Text('আপডেট চেক করুন'),
+            subtitle: const Text('নতুন সংস্করণ (GitHub Release) যাচাই করুন'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => UpdateService.checkForUpdate(context, silent: false),
           ),
         ),
         const SizedBox(height: 16),

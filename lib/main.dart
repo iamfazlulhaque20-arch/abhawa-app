@@ -10,6 +10,7 @@ import 'screens/weather_tab.dart';
 import 'services/background_alert_service.dart';
 import 'services/location_service.dart';
 import 'services/notification_service.dart';
+import 'services/update_service.dart';
 import 'widgets/location_switcher_sheet.dart';
 import 'widgets/notification_settings_sheet.dart';
 
@@ -67,6 +68,11 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     _initLocation();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        UpdateService.checkForUpdate(context, silent: true);
+      }
+    });
   }
 
   Future<void> _initLocation() async {

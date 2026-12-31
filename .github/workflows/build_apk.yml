@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -26,6 +29,23 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Configure Release Signing (if KEYSTORE_BASE64 is set)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/release-keystore.jks
+            cat <<EOF > android/key.properties
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=release-keystore.jks
+          EOF
+          fi
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -35,8 +55,23 @@ jobs:
             --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
             --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
 
+      - name: Extract App Version & Rename APK
+        id: version
+        run: |
+          VER=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
+          echo "tag=v$VER" >> $GITHUB_OUTPUT
+          cp build/app/outputs/flutter-apk/app-release.apk "abhawa-v${VER}.apk"
+
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: abhawa-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: abhawa-*.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: "ABHAWA ${{ steps.version.outputs.tag }}"
+          files: abhawa-*.apk
+          generate_release_notes: true
