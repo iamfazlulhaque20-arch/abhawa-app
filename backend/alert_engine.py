@@ -85,10 +85,29 @@ def fetch_recent_earthquakes() -> List[Dict[str, Any]]:
 def fetch_gdacs_cyclones() -> List[Dict[str, Any]]:
     url = "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC"
     active = []
+    cutoff_utc = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=12)
     try:
         resp = requests.get(url, timeout=15)
         if resp.status_code == 200:
             for feat in resp.json().get("features", []):
+                props = feat.get("properties", {})
+                is_current = props.get("iscurrent")
+                if str(is_current).lower() != "true":
+                    continue
+
+                todate_str = props.get("todate")
+                if todate_str:
+                    try:
+                        todate_dt = datetime.datetime.fromisoformat(
+                            str(todate_str).replace("Z", "+00:00")
+                        )
+                        if todate_dt.tzinfo is None:
+                            todate_dt = todate_dt.replace(tzinfo=datetime.timezone.utc)
+                        if todate_dt < cutoff_utc:
+                            continue
+                    except ValueError:
+                        pass
+
                 coords = feat.get("geometry", {}).get("coordinates", [])
                 if len(coords) >= 2:
                     lon, lat = float(coords[0]), float(coords[1])

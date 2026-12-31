@@ -185,12 +185,24 @@ class BackgroundAlertService {
         if (res.statusCode == 200) {
           final data = jsonDecode(res.body) as Map<String, dynamic>;
           final features = (data['features'] as List?) ?? [];
+          final cutoffUtc =
+              DateTime.now().toUtc().subtract(const Duration(hours: 12));
           for (final f in features) {
+            final props = (f['properties'] as Map<String, dynamic>?) ?? {};
+            final isCurrent =
+                props['iscurrent']?.toString().toLowerCase() == 'true';
+            if (!isCurrent) continue;
+
+            final todateStr = props['todate']?.toString();
+            if (todateStr != null && todateStr.isNotEmpty) {
+              final todateDt = DateTime.tryParse(todateStr)?.toUtc();
+              if (todateDt != null && todateDt.isBefore(cutoffUtc)) continue;
+            }
+
             final coords = f['geometry']['coordinates'] as List;
             final cLon = (coords[0] as num).toDouble();
             final cLat = (coords[1] as num).toDouble();
             if (cLat >= 10 && cLat <= 25 && cLon >= 80 && cLon <= 95) {
-              final props = f['properties'] as Map<String, dynamic>;
               final eventId = props['eventid'].toString();
               final name = (props['name'] ?? 'ঘূর্ণিঝড়').toString();
               await NotificationService.showAlertIfNew(
