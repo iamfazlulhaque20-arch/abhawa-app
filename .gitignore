@@ -3,3 +3,11 @@
 *.jks
 *.keystore
 android/key.properties
+
+*.apk
+*.zip
+*.mp4
+.promo_build/
+poster.png
+screenshot*.png
+Screenshot*.png
