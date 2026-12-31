@@ -1,0 +1,60 @@
+name: Run ABHAWA SMS Alert Engine
+
+on:
+  schedule:
+    # Daily weather/rain/thunder at 7:00 AM & 7:00 PM BDT (01:00 & 13:00 UTC)
+    - cron: '0 1 * * *'
+    - cron: '0 13 * * *'
+    # Emergency earthquake & cyclone check every 15 minutes
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Alert mode (daily, emergency, or test)'
+        required: true
+        default: 'daily'
+        type: choice
+        options:
+          - daily
+          - emergency
+          - test
+      phone:
+        description: 'Target phone number for test mode (+8801XXXXXXXXX)'
+        required: false
+        default: ''
+
+jobs:
+  dispatch-alerts:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Run Alert Engine
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SMS_GATEWAY_URL: ${{ secrets.SMS_GATEWAY_URL }}
+          SMS_GATEWAY_USER: ${{ secrets.SMS_GATEWAY_USER }}
+          SMS_GATEWAY_PASSWORD: ${{ secrets.SMS_GATEWAY_PASSWORD }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ inputs.mode }}" = "test" ]; then
+              python backend/alert_engine.py --mode=test --phone="${{ inputs.phone }}"
+            else
+              python backend/alert_engine.py --mode=${{ inputs.mode }}
+            fi
+          elif [ "${{ github.event.schedule }}" = "*/15 * * * *" ]; then
+            python backend/alert_engine.py --mode=emergency
+          else
+            python backend/alert_engine.py --mode=daily
+          fi
