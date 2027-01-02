@@ -43,6 +43,7 @@ class _WeatherTabState extends State<WeatherTab>
   late final AnimationController _animCtrl;
   final GlobalKey _shareKey = GlobalKey();
   Map<String, int> _obsCounts = {};
+  bool _isCapturingShare = false;
 
   @override
   void initState() {
@@ -140,6 +141,8 @@ class _WeatherTabState extends State<WeatherTab>
 
   Future<void> _shareWeatherCard() async {
     try {
+      setState(() => _isCapturingShare = true);
+      await WidgetsBinding.instance.endOfFrame;
       final boundary = _shareKey.currentContext?.findRenderObject()
           as RenderRepaintBoundary?;
       if (boundary == null) return;
@@ -154,7 +157,10 @@ class _WeatherTabState extends State<WeatherTab>
         text:
             '${widget.location.upazila}, ${widget.location.district} — ${BengaliUtils.toBnNumber(_bundle!.currentTemp.round())}°C (${BengaliUtils.weatherLabelBn(_bundle!.weatherCode)}) • আবহাওয়া (ABHAWA)',
       );
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _isCapturingShare = false);
+    }
   }
 
   String _windDirectionBn(int deg) {
@@ -347,8 +353,9 @@ class _WeatherTabState extends State<WeatherTab>
                                       fontWeight: FontWeight.w600),
                                 ),
                               ),
-                              const Icon(Icons.keyboard_arrow_down,
-                                  color: Colors.white70),
+                              if (!_isCapturingShare)
+                                const Icon(Icons.keyboard_arrow_down,
+                                    color: Colors.white70),
                             ],
                           ),
                         ),
@@ -413,18 +420,39 @@ class _WeatherTabState extends State<WeatherTab>
                                   size: 72,
                                   color: Colors.amber.shade200,
                                 ),
-                                TextButton.icon(
-                                  onPressed: _shareWeatherCard,
-                                  icon: const Icon(Icons.share,
-                                      color: Colors.white, size: 16),
-                                  label: const Text('শেয়ার করুন 📸',
-                                      style: TextStyle(
-                                          color: Colors.white, fontSize: 12)),
-                                ),
+                                if (!_isCapturingShare)
+                                  TextButton.icon(
+                                    onPressed: _shareWeatherCard,
+                                    icon: const Icon(Icons.share,
+                                        color: Colors.white, size: 16),
+                                    label: const Text('শেয়ার করুন 📸',
+                                        style: TextStyle(
+                                            color: Colors.white, fontSize: 12)),
+                                  ),
                               ],
                             ),
                           ],
                         ),
+                        if (_isCapturingShare) ...[
+                          const Divider(color: Colors.white24, height: 20),
+                          const Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '🌦️ আবহাওয়া (ABHAWA)',
+                                style: TextStyle(
+                                    color: Colors.amberAccent,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold),
+                              ),
+                              Text(
+                                'ফ্রি ডাউনলোড: iamfazlulhaque20-arch.github.io/abhawa-app',
+                                style: TextStyle(
+                                    color: Colors.white70, fontSize: 10.5),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
