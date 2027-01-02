@@ -176,6 +176,13 @@ class WeatherService {
         severity: 'high',
       ));
     }
+    if (wCode == 45 || wCode == 48 || currentVis <= 1000) {
+      alerts.add(const SevereAlertBanner(
+        title: '🌫️ ঘন কুয়াশা সতর্কতা',
+        message: 'এলাকায় ঘন কুয়াশা বিরাজ করছে, যানবাহন ও চলাচলে সতর্ক থাকুন।',
+        severity: 'medium',
+      ));
+    }
     if (dailyList.isNotEmpty) {
       if (dailyList[0].maxTemp >= 36.0) {
         alerts.add(const SevereAlertBanner(

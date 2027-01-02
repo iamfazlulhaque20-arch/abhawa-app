@@ -266,6 +266,10 @@ def run_engine(mode: str, test_phone: Optional[str]) -> None:
                 msg = f"শৈত্যপ্রবাহ সতর্কতা ({area}): আগামীকাল সর্বনিম্ন তাপমাত্রা {round(t_min[1])}°C হতে পারে। গরম কাপড় ব্যবহার করুন।"
                 dispatch_if_new(sb, f"coldwave_{today_str}", phone, "temp", msg)
 
+        if sub.get("alert_temp") and any(c in (45, 48) for c in w_codes):
+            msg = f"🌫️ ঘন কুয়াশা সতর্কতা ({area}): ঘন কুয়াশা ও কম দৃশ্যমানতার সম্ভাবনা রয়েছে। সড়কে চলাচলে সতর্ক থাকুন।"
+            dispatch_if_new(sb, f"fog_{today_str}", phone, "fog", msg)
+
         if sub.get("alert_rain") and len(rain_prob) >= 2 and rain_prob[1] >= 60:
             msg = f"বৃষ্টির সতর্কতা ({area}): আগামীকাল বৃষ্টির সম্ভাবনা {rain_prob[1]}%। বাইরে বের হলে ছাতা সাথে রাখুন।"
             dispatch_if_new(sb, f"rain_{today_str}", phone, "rain", msg)

@@ -1,0 +1,98 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    width: 1080px; height: 1350px; overflow: hidden;
+    font-family: 'Hind Siliguri', sans-serif;
+    background: linear-gradient(155deg, #051937 0%, #004d7a 55%, #008793 100%);
+    color: #fff;
+    padding: 55px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    position: relative;
+  }
+  .top-bar { display: flex; justify-content: space-between; align-items: center; }
+  .brand { font-size: 40px; font-weight: 700; display: flex; align-items: center; gap: 14px; }
+  .pill {
+    background: #FFD54F; color: #051937; padding: 8px 22px;
+    border-radius: 50px; font-size: 22px; font-weight: 700;
+  }
+  .headline {
+    font-size: 52px; font-weight: 700; line-height: 1.25;
+    margin: 26px 0 12px; color: #FFFFFF;
+  }
+  .headline span { color: #69F0AE; }
+  .sub { font-size: 26px; color: #E0F7FA; margin-bottom: 30px; }
+  .middle {
+    display: flex; align-items: center; justify-content: space-between; gap: 36px; flex: 1;
+  }
+  .cards { width: 52%; display: flex; flex-direction: column; gap: 18px; }
+  .card {
+    background: rgba(255,255,255,0.12);
+    border: 1.5px solid rgba(255,255,255,0.25);
+    border-radius: 20px; padding: 20px 24px;
+  }
+  .card-title { font-size: 26px; font-weight: 700; color: #FFD54F; margin-bottom: 6px; }
+  .card-desc { font-size: 21px; color: #F1F8E9; line-height: 1.35; }
+  .phone {
+    width: 44%; display: flex; justify-content: center;
+  }
+  .phone img {
+    width: 100%; max-height: 700px; object-fit: contain;
+    border-radius: 32px; border: 6px solid rgba(255,255,255,0.25);
+    box-shadow: 0 24px 55px rgba(0,0,0,0.45);
+  }
+  .footer {
+    background: #FFD54F; color: #051937;
+    border-radius: 22px; padding: 22px 32px;
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 26px; box-shadow: 0 12px 30px rgba(0,0,0,0.3);
+  }
+  .cta-left { font-size: 28px; font-weight: 700; }
+  .cta-link { font-size: 24px; font-weight: 700; background: #051937; color: #FFD54F; padding: 10px 22px; border-radius: 12px; }
+</style>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="brand">🌦️ আবহাওয়া (ABHAWA)</div>
+    <div class="pill">১০০% ফ্রি • বিজ্ঞাপনমুক্ত</div>
+  </div>
+
+  <div>
+    <div class="headline">ইন্টারনেট ছাড়াই <span>ফ্রি SMS</span> দুর্যোগ এলার্ট ও লাইভ আবহাওয়া!</div>
+    <div class="sub">বাংলাদেশের ৬৪ জেলা ও ৪৯৭টি উপজেলার জন্য নির্ভুল দেশীয় অ্যাপ</div>
+  </div>
+
+  <div class="middle">
+    <div class="cards">
+      <div class="card">
+        <div class="card-title">📩 সর্বদা ফ্রি SMS সতর্কতা</div>
+        <div class="card-desc">বৃষ্টি, বজ্রপাত, শৈত্য/তাপপ্রবাহ, ভূমিকম্প ও ঘূর্ণিঝড়ের আগাম মেসেজ</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🕌 নামাজের শুরু ও শেষ সময়</div>
+        <div class="card-desc">৫ ওয়াক্ত, সেহরি-ইফতার, বাংলা-হিজরি তারিখ, অ্যালার্ম ও ক্বিবলা</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🌪️ বায়ুমান, বাতাস ও চাঁদ</div>
+        <div class="card-desc">লাইভ AQI গেজ, বাতাসের কম্পাস, চাঁদের বয়স ও দেশের সর্বোচ্চ-সর্বনিম্ন রেকর্ড</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🗺️ লাইভ রাডার ও ভূমিকম্প</div>
+        <div class="card-desc">পুরো বাংলাদেশের লাইভ বৃষ্টির রাডার ও সাম্প্রতিক ভূমিকম্প ম্যাপ</div>
+      </div>
+    </div>
+    <div class="phone">
+      <img src="file:///D:/abhawa_app/screenshot.png" alt="ABHAWA App">
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="cta-left">📲 এখনই ফ্রি ডাউনলোড করুন:</div>
+    <div class="cta-link">iamfazlulhaque20-arch.github.io/abhawa-app</div>
+  </div>
+</body>
+</html>

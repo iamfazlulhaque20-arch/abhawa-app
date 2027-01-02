@@ -88,6 +88,15 @@ class BackgroundAlertService {
               id: 2001,
             );
           }
+          if (checkTemp && (wCode == 45 || wCode == 48)) {
+            await NotificationService.showAlertIfNew(
+              eventKey: 'fog_$todayKey',
+              title: '🌫️ ঘন কুয়াশা সতর্কতা ($areaName)',
+              body:
+                  '$areaName এলাকায় ঘন কুয়াশা বিরাজ করছে, যানবাহন ও চলাচলে সতর্ক থাকুন।',
+              id: 2009,
+            );
+          }
           if (isEveningWindow && checkRain && rain0 >= 60) {
             await NotificationService.showAlertIfNew(
               eventKey: 'rain_$todayKey',
