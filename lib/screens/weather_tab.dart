@@ -1112,23 +1112,6 @@ class _GlassCard extends StatelessWidget {
   final Widget child;
   const _GlassCard({required this.child});
 
-  Widget _obsChip(String key, String label) {
-    final count = _obsCounts[key] ?? 0;
-    return ActionChip(
-      label: Text(count > 0 ? '$label (${BengaliUtils.toBnNumber(count)})' : label,
-          style: const TextStyle(fontSize: 12)),
-      onPressed: () => _submitObservation(key),
-    );
-  }
-
-  Widget _helplineChip(String number, String label) {
-    return ActionChip(
-      avatar: const Icon(Icons.call, size: 15, color: Colors.redAccent),
-      label: Text(label, style: const TextStyle(fontSize: 12)),
-      onPressed: () => launchUrl(Uri.parse('tel:$number')),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1149,23 +1132,6 @@ class _MetricItem extends StatelessWidget {
   final String value;
   const _MetricItem(
       {required this.icon, required this.label, required this.value});
-
-  Widget _obsChip(String key, String label) {
-    final count = _obsCounts[key] ?? 0;
-    return ActionChip(
-      label: Text(count > 0 ? '$label (${BengaliUtils.toBnNumber(count)})' : label,
-          style: const TextStyle(fontSize: 12)),
-      onPressed: () => _submitObservation(key),
-    );
-  }
-
-  Widget _helplineChip(String number, String label) {
-    return ActionChip(
-      avatar: const Icon(Icons.call, size: 15, color: Colors.redAccent),
-      label: Text(label, style: const TextStyle(fontSize: 12)),
-      onPressed: () => launchUrl(Uri.parse('tel:$number')),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
