@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/location_model.dart';
 import '../services/location_service.dart';
 
@@ -24,6 +26,38 @@ class _LocationSwitcherSheetState extends State<LocationSwitcherSheet> {
   bool _gpsLoading = false;
   List<UserLocation> _nominatimResults = [];
   bool _nominatimLoading = false;
+  List<UserLocation> _favorites = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFavorites();
+  }
+
+  Future<void> _loadFavorites() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('favorite_locations_v1');
+    if (raw != null && mounted) {
+      final list = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+      setState(() {
+        _favorites = list.map((e) => UserLocation.fromJson(e)).toList();
+      });
+    }
+  }
+
+  Future<void> _toggleFavorite(UserLocation loc) async {
+    final prefs = await SharedPreferences.getInstance();
+    final exists = _favorites.any((f) => f.upazila == loc.upazila);
+    if (exists) {
+      _favorites.removeWhere((f) => f.upazila == loc.upazila);
+    } else {
+      if (_favorites.length >= 3) _favorites.removeAt(0);
+      _favorites.add(loc);
+    }
+    await prefs.setString('favorite_locations_v1',
+        jsonEncode(_favorites.map((e) => e.toJson()).toList()));
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
@@ -98,6 +132,25 @@ class _LocationSwitcherSheetState extends State<LocationSwitcherSheet> {
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 10),
+              if (_favorites.isNotEmpty) ...[
+                Wrap(
+                  spacing: 6,
+                  children: _favorites
+                      .map((f) => ActionChip(
+                            avatar: const Icon(Icons.star,
+                                size: 16, color: Colors.amber),
+                            label: Text(f.upazila),
+                            onPressed: () async {
+                              await widget.locationService.saveLocation(f);
+                              if (!context.mounted) return;
+                              widget.onLocationSelected(f);
+                              Navigator.pop(context);
+                            },
+                          ))
+                      .toList(),
+                ),
+                const SizedBox(height: 8),
+              ],
               FilledButton.icon(
                 onPressed: _gpsLoading ? null : _useGps,
                 icon: _gpsLoading
@@ -174,25 +227,37 @@ class _LocationSwitcherSheetState extends State<LocationSwitcherSheet> {
                           )),
                       const Divider(),
                     ],
-                    ...matchedUpazilas.map((u) => ListTile(
-                          leading: const Icon(Icons.location_on_outlined),
-                          title: Text(u.nameBn),
-                          subtitle: Text('${u.districtBn} জেলা • ${u.divisionBn} বিভাগ'),
-                          onTap: () async {
-                            final loc = UserLocation(
-                              nameBn: u.nameBn,
-                              district: u.districtBn,
-                              upazila: u.nameBn,
-                              latitude: u.latitude,
-                              longitude: u.longitude,
-                              isGps: false,
-                            );
-                            await widget.locationService.saveLocation(loc);
-                            if (!context.mounted) return;
-                            widget.onLocationSelected(loc);
-                            Navigator.pop(context);
-                          },
-                        )),
+                    ...matchedUpazilas.map((u) {
+                      final isFav =
+                          _favorites.any((f) => f.upazila == u.nameBn);
+                      final loc = UserLocation(
+                        nameBn: u.nameBn,
+                        district: u.districtBn,
+                        upazila: u.nameBn,
+                        latitude: u.latitude,
+                        longitude: u.longitude,
+                        isGps: false,
+                      );
+                      return ListTile(
+                        leading: const Icon(Icons.location_on_outlined),
+                        title: Text(u.nameBn),
+                        subtitle:
+                            Text('${u.districtBn} জেলা • ${u.divisionBn} বিভাগ'),
+                        trailing: IconButton(
+                          icon: Icon(
+                            isFav ? Icons.star : Icons.star_border,
+                            color: isFav ? Colors.amber : Colors.grey,
+                          ),
+                          onPressed: () => _toggleFavorite(loc),
+                        ),
+                        onTap: () async {
+                          await widget.locationService.saveLocation(loc);
+                          if (!context.mounted) return;
+                          widget.onLocationSelected(loc);
+                          Navigator.pop(context);
+                        },
+                      );
+                    }),
                   ],
                 ),
               ),

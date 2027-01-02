@@ -3,12 +3,16 @@ class HourlyForecast {
   final double temp;
   final int weatherCode;
   final int rainProb;
+  final double rainMm;
+  final double windSpeed;
 
   const HourlyForecast({
     required this.time,
     required this.temp,
     required this.weatherCode,
     required this.rainProb,
+    this.rainMm = 0.0,
+    this.windSpeed = 0.0,
   });
 }
 
@@ -73,6 +77,7 @@ class WeatherBundle {
   final List<DailyForecast> daily;
   final AirQualityData? aqi;
   final List<SevereAlertBanner> alerts;
+  final double? yesterdayTempDiff;
   final bool isOffline;
   final String? lastUpdatedBn;
 
@@ -91,6 +96,7 @@ class WeatherBundle {
     required this.daily,
     this.aqi,
     this.alerts = const [],
+    this.yesterdayTempDiff,
     this.isOffline = false,
     this.lastUpdatedBn,
   });

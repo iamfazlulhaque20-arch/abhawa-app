@@ -148,4 +148,50 @@ class NotificationService {
       await _plugin.cancel(id);
     }
   }
+
+  static Future<void> schedulePreSehriAlarm(String imsakHhmm) async {
+    await init();
+    await _plugin.cancel(106);
+    if (!imsakHhmm.contains(':')) return;
+    final parts = imsakHhmm.split(':');
+    final hour = int.tryParse(parts[0]) ?? 4;
+    final minute = int.tryParse(parts[1]) ?? 0;
+
+    final now = tz.TZDateTime.now(tz.local);
+    var scheduled = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    ).subtract(const Duration(minutes: 10));
+    if (scheduled.isBefore(now)) {
+      scheduled = scheduled.add(const Duration(days: 1));
+    }
+
+    const androidDetails = AndroidNotificationDetails(
+      _prayerChannelId,
+      'নামাজের সময়সূচি এলার্ম',
+      channelDescription: 'দৈনিক ৫ ওয়াক্ত নামাজ ও সেহরি রিমাইন্ডার',
+      importance: Importance.max,
+      priority: Priority.high,
+    );
+    await _plugin.zonedSchedule(
+      106,
+      '⏰ সেহরির শেষ সময় হতে ১০ মিনিট বাকি',
+      'দ্রুত সেহরি সম্পন্ন করুন।',
+      scheduled,
+      const NotificationDetails(android: androidDetails),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation:
+          UILocalNotificationDateInterpretation.absoluteTime,
+      matchDateTimeComponents: DateTimeComponents.time,
+    );
+  }
+
+  static Future<void> cancelPreSehriAlarm() async {
+    await init();
+    await _plugin.cancel(106);
+  }
 }

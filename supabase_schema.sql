@@ -105,3 +105,26 @@ GRANT EXECUTE ON FUNCTION public.upsert_subscriber(
 ) TO anon;
 
 GRANT EXECUTE ON FUNCTION public.unsubscribe_by_phone(TEXT) TO anon;
+
+-- 6. Community Weather Observations Table ("এলাকার লাইভ অবস্থা")
+CREATE TABLE IF NOT EXISTS public.observations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    upazila TEXT NOT NULL,
+    district TEXT NOT NULL,
+    condition_key TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.observations ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Allow public read of recent observations"
+ON public.observations
+FOR SELECT
+TO anon
+USING (created_at >= now() - interval '3 hours');
+
+CREATE POLICY "Allow anonymous insert of observations"
+ON public.observations
+FOR INSERT
+TO anon
+WITH CHECK (true);

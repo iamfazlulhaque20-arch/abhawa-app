@@ -8,6 +8,7 @@ import '../models/location_model.dart';
 import '../models/prayer_model.dart';
 import '../services/notification_service.dart';
 import '../services/prayer_service.dart';
+import '../services/widget_service.dart';
 import '../utils/bengali_utils.dart';
 
 class PrayerTab extends StatefulWidget {
@@ -26,6 +27,7 @@ class _PrayerTabState extends State<PrayerTab>
   PrayerTimesData? _data;
   bool _loading = true;
   bool _alarmEnabled = false;
+  bool _preSehriAlarmEnabled = false;
   bool _showQibla = false;
   Timer? _countdownTimer;
   String _nextPrayerLabel = '';
@@ -59,6 +61,8 @@ class _PrayerTabState extends State<PrayerTab>
     if (mounted) {
       setState(() {
         _alarmEnabled = prefs.getBool('prayer_alarm_enabled') ?? false;
+        _preSehriAlarmEnabled =
+            prefs.getBool('pre_sehri_alarm_enabled') ?? false;
       });
     }
   }
@@ -123,6 +127,19 @@ class _PrayerTabState extends State<PrayerTab>
         _nextPrayerLabel =
             '${next!['name']}ের ওয়াক্ত হতে বাকি: ${BengaliUtils.toBnNumber(hrs)} ঘণ্টা ${BengaliUtils.toBnNumber(mins)} মিনিট';
       });
+      WidgetService.updateWidget(
+        nextPrayer: '${next['name']}: ${_format12h(
+          next['name'] == 'ফজর'
+              ? _data!.fajr
+              : next['name'] == 'জোহর'
+                  ? _data!.dhuhr
+                  : next['name'] == 'আসর'
+                      ? _data!.asr
+                      : next['name'] == 'মাগরিব'
+                          ? _data!.maghrib
+                          : _data!.isha,
+        )}',
+      );
     }
   }
 
@@ -232,11 +249,62 @@ class _PrayerTabState extends State<PrayerTab>
           ),
         ),
         const SizedBox(height: 10),
+        Card(
+          color: Colors.indigo.shade900,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                Column(
+                  children: [
+                    const Text('সেহরির শেষ সময়',
+                        style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    Text(_format12h(d.imsak),
+                        style: const TextStyle(
+                            color: Colors.amberAccent,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold)),
+                  ],
+                ),
+                Container(width: 1, height: 32, color: Colors.white24),
+                Column(
+                  children: [
+                    const Text('ইফতারের সময়',
+                        style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    Text(_format12h(d.maghrib),
+                        style: const TextStyle(
+                            color: Colors.amberAccent,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
         SwitchListTile(
           title: const Text('দৈনিক নামাজের রিমাইন্ডার (অফলাইন এলার্ম)'),
           subtitle: const Text('প্রতি ওয়াক্তের শুরুতে ফোনে নোটিফিকেশন পাবেন'),
           value: _alarmEnabled,
           onChanged: _toggleAlarm,
+        ),
+        SwitchListTile(
+          title: const Text('সেহরি শেষের ১০ মিনিট আগে অ্যালার্ম'),
+          subtitle: const Text('সেহরি শেষ হওয়ার ১০ মিনিট আগে সতর্কতা'),
+          value: _preSehriAlarmEnabled,
+          onChanged: (val) async {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setBool('pre_sehri_alarm_enabled', val);
+            setState(() => _preSehriAlarmEnabled = val);
+            if (val) {
+              await NotificationService.schedulePreSehriAlarm(d.imsak);
+            } else {
+              await NotificationService.cancelPreSehriAlarm();
+            }
+          },
         ),
         const Divider(),
         _prayerRow('সেহরির শেষ সময় (ইমসাক)', _format12h(d.imsak), Icons.nightlight),

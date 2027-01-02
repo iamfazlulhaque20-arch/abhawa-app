@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config/app_config.dart';
 import 'models/location_model.dart';
+import 'screens/agro_tab.dart';
 import 'screens/alerts_tab.dart';
 import 'screens/map_tab.dart';
 import 'screens/prayer_tab.dart';
@@ -134,6 +135,7 @@ class _HomeShellState extends State<HomeShell> {
           });
         },
       ),
+      AgroTab(location: loc),
       PrayerTab(location: loc),
       AlertsTab(location: loc, onSwitchLocation: _openLocationSwitcher),
     ];
@@ -178,17 +180,22 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(
             icon: Icon(Icons.wb_sunny_outlined),
             selectedIcon: Icon(Icons.wb_sunny),
-            label: 'লাইভ ওয়েদার',
+            label: 'ওয়েদার',
           ),
           NavigationDestination(
             icon: Icon(Icons.map_outlined),
             selectedIcon: Icon(Icons.map),
-            label: 'ম্যাপ ও রাডার',
+            label: 'ম্যাপ',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.agriculture_outlined),
+            selectedIcon: Icon(Icons.agriculture),
+            label: 'কৃষি',
           ),
           NavigationDestination(
             icon: Icon(Icons.mosque_outlined),
             selectedIcon: Icon(Icons.mosque),
-            label: 'নামাজ ও ক্বিবলা',
+            label: 'নামাজ',
           ),
           NavigationDestination(
             icon: Icon(Icons.sms_outlined),

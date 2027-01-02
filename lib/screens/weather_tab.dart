@@ -1,11 +1,20 @@
+import 'dart:io';
 import 'dart:math';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../config/app_config.dart';
 import '../models/location_model.dart';
 import '../models/weather_model.dart';
 import '../services/weather_service.dart';
+import '../services/widget_service.dart';
 import '../utils/bengali_utils.dart';
 import '../utils/moon_calculator.dart';
+import 'district_alerts_tab.dart';
 
 class WeatherTab extends StatefulWidget {
   final UserLocation location;
@@ -32,6 +41,8 @@ class _WeatherTabState extends State<WeatherTab>
   bool _loading = true;
   String? _error;
   late final AnimationController _animCtrl;
+  final GlobalKey _shareKey = GlobalKey();
+  Map<String, int> _obsCounts = {};
 
   @override
   void initState() {
@@ -73,6 +84,11 @@ class _WeatherTabState extends State<WeatherTab>
           _extremes = ext;
           _loading = false;
         });
+        WidgetService.updateWidget(
+          location: widget.location.upazila,
+          temp: '${BengaliUtils.toBnNumber(b.currentTemp.round())}°C',
+        );
+        _loadObservations();
       }
     } catch (_) {
       if (mounted) {
@@ -82,6 +98,63 @@ class _WeatherTabState extends State<WeatherTab>
         });
       }
     }
+  }
+
+  Future<void> _loadObservations() async {
+    if (!AppConfig.isSupabaseConfigured) return;
+    try {
+      final cutoff = DateTime.now()
+          .toUtc()
+          .subtract(const Duration(hours: 3))
+          .toIso8601String();
+      final res = await Supabase.instance.client
+          .from('observations')
+          .select('condition_key')
+          .eq('upazila', widget.location.upazila)
+          .gte('created_at', cutoff);
+      final Map<String, int> counts = {};
+      for (final row in (res as List)) {
+        final k = row['condition_key'].toString();
+        counts[k] = (counts[k] ?? 0) + 1;
+      }
+      if (mounted) setState(() => _obsCounts = counts);
+    } catch (_) {}
+  }
+
+  Future<void> _submitObservation(String key) async {
+    if (!AppConfig.isSupabaseConfigured) return;
+    try {
+      await Supabase.instance.client.from('observations').insert({
+        'upazila': widget.location.upazila,
+        'district': widget.location.district,
+        'condition_key': key,
+      });
+      await _loadObservations();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('✅ আপনার এলাকার অবস্থা যুক্ত হয়েছে!')),
+        );
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _shareWeatherCard() async {
+    try {
+      final boundary = _shareKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 2.5);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/abhawa_share.png');
+      await file.writeAsBytes(byteData.buffer.asUint8List());
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        text:
+            '${widget.location.upazila}, ${widget.location.district} — ${BengaliUtils.toBnNumber(_bundle!.currentTemp.round())}°C (${BengaliUtils.weatherLabelBn(_bundle!.weatherCode)}) • আবহাওয়া (ABHAWA)',
+      );
+    } catch (_) {}
   }
 
   String _windDirectionBn(int deg) {
@@ -96,6 +169,23 @@ class _WeatherTabState extends State<WeatherTab>
       'উত্তর-পশ্চিম',
     ];
     return dirs[((deg % 360) / 45).round() % 8];
+  }
+
+  Widget _obsChip(String key, String label) {
+    final count = _obsCounts[key] ?? 0;
+    return ActionChip(
+      label: Text(count > 0 ? '$label (${BengaliUtils.toBnNumber(count)})' : label,
+          style: const TextStyle(fontSize: 12)),
+      onPressed: () => _submitObservation(key),
+    );
+  }
+
+  Widget _helplineChip(String number, String label) {
+    return ActionChip(
+      avatar: const Icon(Icons.call, size: 15, color: Colors.redAccent),
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      onPressed: () => launchUrl(Uri.parse('tel:$number')),
+    );
   }
 
   @override
@@ -215,10 +305,12 @@ class _WeatherTabState extends State<WeatherTab>
                   ),
                 )),
 
-            // Animated Hero Sky Card
-            ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: Stack(
+            // Animated Hero Sky Card (wrapped in RepaintBoundary for Share Card)
+            RepaintBoundary(
+              key: _shareKey,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Stack(
                 children: [
                   Positioned.fill(
                     child: RepaintBoundary(
@@ -290,13 +382,46 @@ class _WeatherTabState extends State<WeatherTab>
                                   style: const TextStyle(
                                       color: Colors.white70, fontSize: 13.5),
                                 ),
+                                if (b.yesterdayTempDiff != null) ...[
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.18),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      b.yesterdayTempDiff!.abs() < 0.5
+                                          ? 'গতকালের মতোই তাপমাত্রা'
+                                          : b.yesterdayTempDiff! > 0
+                                              ? 'গতকালের চেয়ে আজ ${BengaliUtils.toBnNumber(b.yesterdayTempDiff!.round())}°C বেশি গরম'
+                                              : 'গতকালের চেয়ে আজ ${BengaliUtils.toBnNumber(b.yesterdayTempDiff!.abs().round())}°C বেশি ঠান্ডা',
+                                      style: const TextStyle(
+                                          color: Colors.white, fontSize: 12),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
-                            Icon(
-                              BengaliUtils.weatherIcon(b.weatherCode,
-                                  isNight: !isDay),
-                              size: 72,
-                              color: Colors.amber.shade200,
+                            Column(
+                              children: [
+                                Icon(
+                                  BengaliUtils.weatherIcon(b.weatherCode,
+                                      isNight: !isDay),
+                                  size: 72,
+                                  color: Colors.amber.shade200,
+                                ),
+                                TextButton.icon(
+                                  onPressed: _shareWeatherCard,
+                                  icon: const Icon(Icons.share,
+                                      color: Colors.white, size: 16),
+                                  label: const Text('শেয়ার করুন 📸',
+                                      style: TextStyle(
+                                          color: Colors.white, fontSize: 12)),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -305,6 +430,7 @@ class _WeatherTabState extends State<WeatherTab>
                   ),
                 ],
               ),
+            ),
             ),
             const SizedBox(height: 16),
 
@@ -334,19 +460,26 @@ class _WeatherTabState extends State<WeatherTab>
                         ],
                       ),
                       RepaintBoundary(
-                        child: CustomPaint(
-                          size: const Size(86, 86),
-                          painter: _WindCompassPainter(
-                            windDirectionDeg: b.windDirection,
-                            speedText:
-                                '${BengaliUtils.toBnNumber(b.windSpeed.round())}\nkm/h',
+                        child: AnimatedBuilder(
+                          animation: _animCtrl,
+                          builder: (_, __) => CustomPaint(
+                            size: const Size(86, 86),
+                            painter: _WindCompassPainter(
+                              windDirectionDeg: b.windDirection,
+                              turbineAngle: _animCtrl.value *
+                                  2 *
+                                  pi *
+                                  (0.4 + (b.windSpeed / 12.0)),
+                            ),
                           ),
                         ),
                       ),
                       Text(
-                        'দিক: ${_windDirectionBn(b.windDirection)}',
+                        '${BengaliUtils.toBnNumber(b.windSpeed.round())} কিমি/ঘণ্টা • ${_windDirectionBn(b.windDirection)}',
                         style: const TextStyle(
-                            color: Colors.white, fontSize: 13),
+                            color: Colors.white,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -730,57 +863,146 @@ class _WeatherTabState extends State<WeatherTab>
             ),
             const SizedBox(height: 16),
 
-            // Hourly Forecast
-            const Text('ঘণ্টাভিত্তিক পূর্বাভাস (২৪ ঘণ্টা)',
+            // 72-Hour Smooth Temperature Curve
+            const Text('৭২ ঘণ্টার তাপমাত্রা ও পূর্বাভাস',
                 style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
                     fontSize: 15)),
             const SizedBox(height: 8),
             SizedBox(
-              height: 112,
-              child: ListView.separated(
+              height: 150,
+              child: ListView(
                 scrollDirection: Axis.horizontal,
-                itemCount: b.hourly.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (context, i) {
-                  final h = b.hourly[i];
-                  return Container(
-                    width: 76,
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.15)),
-                    ),
+                children: [
+                  SizedBox(
+                    width: b.hourly.length * 64.0,
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          BengaliUtils.formatTime12hBn(h.time)
-                              .split(' ')
-                              .last,
-                          style: const TextStyle(
-                              color: Colors.white70, fontSize: 11),
+                        RepaintBoundary(
+                          child: CustomPaint(
+                            size: Size(b.hourly.length * 64.0, 62),
+                            painter: _TempCurvePainter(hourly: b.hourly),
+                          ),
                         ),
-                        Icon(BengaliUtils.weatherIcon(h.weatherCode),
-                            color: Colors.white, size: 24),
-                        Text(
-                          '${BengaliUtils.toBnNumber(h.temp.round())}°',
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold),
-                        ),
-                        Text(
-                          '💧${BengaliUtils.toBnNumber(h.rainProb)}%',
-                          style: const TextStyle(
-                              color: Color(0xFFE0F7FA), fontSize: 11),
+                        Expanded(
+                          child: Row(
+                            children: b.hourly.map((h) {
+                              return SizedBox(
+                                width: 64,
+                                child: Column(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceEvenly,
+                                  children: [
+                                    Icon(
+                                        BengaliUtils.weatherIcon(h.weatherCode),
+                                        color: Colors.white,
+                                        size: 20),
+                                    Text(
+                                      '${BengaliUtils.toBnNumber(h.rainMm.toStringAsFixed(1))} মিমি',
+                                      style: const TextStyle(
+                                          color: Color(0xFFE0F7FA),
+                                          fontSize: 10),
+                                    ),
+                                    Text(
+                                      '${BengaliUtils.toBnNumber(h.windSpeed.round())} কিমি',
+                                      style: const TextStyle(
+                                          color: Colors.white70, fontSize: 10),
+                                    ),
+                                    Text(
+                                      BengaliUtils.formatTime12hBn(h.time)
+                                          .split(' ')
+                                          .last,
+                                      style: const TextStyle(
+                                          color: Colors.white70, fontSize: 10.5),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                          ),
                         ),
                       ],
                     ),
-                  );
-                },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // 5-Day 64-District Alert Button
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white54),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => const District5DayAlertScreen()),
+              ),
+              icon: const Icon(Icons.analytics_outlined),
+              label: const Text('৫ দিনের ৬৪ জেলা আবহাওয়া সতর্কতা দেখুন'),
+            ),
+            const SizedBox(height: 14),
+
+            // Community Live Weather Report ("এলাকার লাইভ অবস্থা")
+            _GlassCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'এলাকার লাইভ অবস্থা (${widget.location.upazila})',
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'আপনার এলাকার বর্তমান আবহাওয়া ১ ক্লিকে জানান:',
+                    style: TextStyle(color: Colors.white70, fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      _obsChip('clear', '☀️ পরিষ্কার'),
+                      _obsChip('light_rain', '🌦️ হালকা বৃষ্টি'),
+                      _obsChip('heavy_rain', '⛈️ ভারী বৃষ্টি'),
+                      _obsChip('fog', '🌫️ ঘন কুয়াশা'),
+                      _obsChip('extreme_temp', '🌡️ তীব্র গরম/ঠান্ডা'),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Offline Emergency Helpline
+            _GlassCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('🆘 জরুরি হেল্পলাইন (অফলাইনেও কল করুন)',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _helplineChip('999', '৯৯৯ জরুরি'),
+                      _helplineChip('1090', '১০৯০ দুর্যোগ'),
+                      _helplineChip('16123', '১৬১২৩ কৃষি'),
+                      _helplineChip('16263', '১৬২৬৩ স্বাস্থ্য'),
+                    ],
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 16),
@@ -890,6 +1112,23 @@ class _GlassCard extends StatelessWidget {
   final Widget child;
   const _GlassCard({required this.child});
 
+  Widget _obsChip(String key, String label) {
+    final count = _obsCounts[key] ?? 0;
+    return ActionChip(
+      label: Text(count > 0 ? '$label (${BengaliUtils.toBnNumber(count)})' : label,
+          style: const TextStyle(fontSize: 12)),
+      onPressed: () => _submitObservation(key),
+    );
+  }
+
+  Widget _helplineChip(String number, String label) {
+    return ActionChip(
+      avatar: const Icon(Icons.call, size: 15, color: Colors.redAccent),
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      onPressed: () => launchUrl(Uri.parse('tel:$number')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -910,6 +1149,23 @@ class _MetricItem extends StatelessWidget {
   final String value;
   const _MetricItem(
       {required this.icon, required this.label, required this.value});
+
+  Widget _obsChip(String key, String label) {
+    final count = _obsCounts[key] ?? 0;
+    return ActionChip(
+      label: Text(count > 0 ? '$label (${BengaliUtils.toBnNumber(count)})' : label,
+          style: const TextStyle(fontSize: 12)),
+      onPressed: () => _submitObservation(key),
+    );
+  }
+
+  Widget _helplineChip(String number, String label) {
+    return ActionChip(
+      avatar: const Icon(Icons.call, size: 15, color: Colors.redAccent),
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      onPressed: () => launchUrl(Uri.parse('tel:$number')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1031,8 +1287,11 @@ class _AqiGaugePainter extends CustomPainter {
 
 class _WindCompassPainter extends CustomPainter {
   final int windDirectionDeg;
-  final String speedText;
-  _WindCompassPainter({required this.windDirectionDeg, required this.speedText});
+  final double turbineAngle;
+  _WindCompassPainter({
+    required this.windDirectionDeg,
+    required this.turbineAngle,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1071,28 +1330,102 @@ class _WindCompassPainter extends CustomPainter {
       tip,
       Paint()
         ..color = Colors.redAccent
-        ..strokeWidth = 2.5
+        ..strokeWidth = 2
         ..strokeCap = StrokeCap.round,
     );
     canvas.drawCircle(tip, 3.5, Paint()..color = Colors.redAccent);
 
-    final centerTp = TextPainter(
-      text: TextSpan(
-        text: speedText,
-        style: const TextStyle(
-            color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-      ),
-      textAlign: TextAlign.center,
-      textDirection: TextDirection.ltr,
-    )..layout();
-    centerTp.paint(
-        canvas, center - Offset(centerTp.width / 2, centerTp.height / 2));
+    // Sleek rotating 3-blade Wind Turbine in the center
+    final bladePaint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round;
+    for (int i = 0; i < 3; i++) {
+      final a = turbineAngle + i * (2 * pi / 3);
+      canvas.drawLine(
+          center, center + Offset(cos(a) * 15, sin(a) * 15), bladePaint);
+    }
+    canvas.drawCircle(center, 3, Paint()..color = Colors.amberAccent);
   }
 
   @override
   bool shouldRepaint(covariant _WindCompassPainter oldDelegate) =>
       oldDelegate.windDirectionDeg != windDirectionDeg ||
-      oldDelegate.speedText != speedText;
+      oldDelegate.turbineAngle != turbineAngle;
+}
+
+class _TempCurvePainter extends CustomPainter {
+  final List<HourlyForecast> hourly;
+  _TempCurvePainter({required this.hourly});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (hourly.length < 2) return;
+    final temps = hourly.map((e) => e.temp).toList();
+    final minT = temps.reduce(min);
+    final maxT = temps.reduce(max);
+    final range = (maxT - minT) < 1 ? 1.0 : (maxT - minT);
+
+    final path = Path();
+    final fillPath = Path();
+    final points = <Offset>[];
+    for (int i = 0; i < hourly.length; i++) {
+      final x = i * 64.0 + 32.0;
+      final norm = (hourly[i].temp - minT) / range;
+      final y = size.height - 16 - norm * (size.height - 32);
+      points.add(Offset(x, y));
+    }
+
+    path.moveTo(points.first.dx, points.first.dy);
+    fillPath.moveTo(points.first.dx, size.height);
+    fillPath.lineTo(points.first.dx, points.first.dy);
+
+    for (int i = 0; i < points.length - 1; i++) {
+      final p0 = points[i];
+      final p1 = points[i + 1];
+      final cx = (p0.dx + p1.dx) / 2;
+      path.cubicTo(cx, p0.dy, cx, p1.dy, p1.dx, p1.dy);
+      fillPath.cubicTo(cx, p0.dy, cx, p1.dy, p1.dx, p1.dy);
+    }
+    fillPath.lineTo(points.last.dx, size.height);
+    fillPath.close();
+
+    canvas.drawPath(
+      fillPath,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.amberAccent.withValues(alpha: 0.35),
+            Colors.amberAccent.withValues(alpha: 0.0),
+          ],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = Colors.amberAccent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5,
+    );
+
+    for (int i = 0; i < points.length; i++) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: '${BengaliUtils.toBnNumber(hourly[i].temp.round())}°',
+          style: const TextStyle(
+              color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.bold),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, points[i] - Offset(tp.width / 2, tp.height + 3));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TempCurvePainter oldDelegate) =>
+      oldDelegate.hourly != hourly;
 }
 
 class _PressureGaugePainter extends CustomPainter {

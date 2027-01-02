@@ -374,6 +374,41 @@ class _MapTabState extends State<MapTab> with AutomaticKeepAliveClientMixin {
         ),
         Positioned(
           bottom: 16,
+          left: 12,
+          child: _radarPaths.isNotEmpty
+              ? Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.black87,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('বৃষ্টিপাত (mm/hr)',
+                          style: TextStyle(color: Colors.white, fontSize: 10)),
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _legendDot(Colors.lightBlueAccent, 'হালকা'),
+                          const SizedBox(width: 6),
+                          _legendDot(Colors.green, 'মাঝারি'),
+                          const SizedBox(width: 6),
+                          _legendDot(Colors.amber, 'ভারী'),
+                          const SizedBox(width: 6),
+                          _legendDot(Colors.red, 'অতি ভারী'),
+                        ],
+                      ),
+                    ],
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
+        Positioned(
+          bottom: 16,
           right: 16,
           child: FloatingActionButton.extended(
             heroTag: 'radar_btn',
@@ -399,6 +434,20 @@ class _MapTabState extends State<MapTab> with AutomaticKeepAliveClientMixin {
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _legendDot(Color c, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+        const SizedBox(width: 3),
+        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10)),
       ],
     );
   }

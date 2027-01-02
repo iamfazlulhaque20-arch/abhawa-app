@@ -59,7 +59,10 @@ class UpdateService {
 
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final tag = (data['tag_name'] ?? '').toString();
-      final body = (data['body'] ?? 'নতুন সংস্করণ পাওয়া গেছে।').toString();
+      final rawBody = (data['body'] ?? '').toString().trim();
+      final body = rawBody.isNotEmpty
+          ? rawBody
+          : '• নতুন ফিচার ও পারফরম্যান্স উন্নতি\n• বাগ ফিক্স ও স্থায়িত্ব বৃদ্ধি';
       final assets = (data['assets'] as List?) ?? [];
 
       if (!_isNewer(tag, info.version)) {
@@ -88,8 +91,22 @@ class UpdateService {
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text('নতুন আপডেট পাওয়া গেছে ($tag)'),
-          content: SingleChildScrollView(
-            child: Text(body),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 260),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    '✨ নতুন কী কী থাকছে:',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(body, style: const TextStyle(fontSize: 13.5)),
+                ],
+              ),
+            ),
           ),
           actions: [
             TextButton(

@@ -35,9 +35,9 @@ class WeatherService {
         'https://api.open-meteo.com/v1/forecast'
         '?latitude=$lat&longitude=$lon'
         '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m'
-        '&hourly=temperature_2m,weather_code,precipitation_probability,visibility,uv_index'
+        '&hourly=temperature_2m,weather_code,precipitation_probability,precipitation,wind_speed_10m,visibility,uv_index'
         '&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max'
-        '&timezone=Asia%2FDhaka&forecast_days=7',
+        '&timezone=Asia%2FDhaka&past_days=1&forecast_days=7',
       );
       final aqiUri = Uri.parse(
         'https://air-quality-api.open-meteo.com/v1/air-quality'
@@ -101,6 +101,8 @@ class WeatherService {
     final hTemps = (hourlyMap['temperature_2m'] as List);
     final hCodes = (hourlyMap['weather_code'] as List);
     final hProbs = (hourlyMap['precipitation_probability'] as List);
+    final hRainMm = (hourlyMap['precipitation'] as List?);
+    final hWind = (hourlyMap['wind_speed_10m'] as List?);
     final hVis = (hourlyMap['visibility'] as List);
     final hUv = (hourlyMap['uv_index'] as List);
 
@@ -112,7 +114,7 @@ class WeatherService {
     for (int i = 0; i < hTimes.length; i++) {
       final dt = DateTime.parse(hTimes[i]);
       if (dt.isAfter(now.subtract(const Duration(hours: 1))) &&
-          hourlyList.length < 24) {
+          hourlyList.length < 72) {
         if (hourlyList.isEmpty) {
           currentUv = (hUv[i] as num?)?.toDouble() ?? 0;
           currentVis = (hVis[i] as num?)?.toDouble() ?? 10000;
@@ -122,6 +124,8 @@ class WeatherService {
           temp: (hTemps[i] as num).toDouble(),
           weatherCode: (hCodes[i] as num).toInt(),
           rainProb: (hProbs[i] as num?)?.toInt() ?? 0,
+          rainMm: hRainMm != null ? (hRainMm[i] as num?)?.toDouble() ?? 0.0 : 0.0,
+          windSpeed: hWind != null ? (hWind[i] as num?)?.toDouble() ?? 0.0 : 0.0,
         ));
       }
     }
@@ -208,6 +212,10 @@ class WeatherService {
       }
     }
 
+    final double? yesterdayDiff = dailyList.length >= 2
+        ? dailyList[1].maxTemp - dailyList[0].maxTemp
+        : null;
+
     return WeatherBundle(
       currentTemp: (current['temperature_2m'] as num).toDouble(),
       feelsLike: (current['apparent_temperature'] as num).toDouble(),
@@ -223,6 +231,7 @@ class WeatherService {
       daily: dailyList,
       aqi: aqi,
       alerts: alerts,
+      yesterdayTempDiff: yesterdayDiff,
       isOffline: isOffline,
       lastUpdatedBn: lastUpdatedBn,
     );

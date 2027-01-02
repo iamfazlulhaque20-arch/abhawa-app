@@ -64,6 +64,11 @@ jobs:
           echo "tag=v$VER" >> $GITHUB_OUTPUT
           cp build/app/outputs/flutter-apk/app-release.apk "abhawa-v${VER}.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "abhawa-latest.apk"
+          {
+            echo "notes<<EOF"
+            git log -1 --pretty=%B
+            echo "EOF"
+          } >> $GITHUB_OUTPUT
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
@@ -76,6 +81,7 @@ jobs:
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: "ABHAWA ${{ steps.version.outputs.tag }}"
+          body: ${{ steps.version.outputs.notes }}
           files: |
             abhawa-v*.apk
             abhawa-latest.apk
